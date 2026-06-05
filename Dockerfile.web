@@ -36,6 +36,18 @@ COPY packages/ packages/
 # Re-link after source overlay (fixes any symlinks overwritten by COPY)
 RUN pnpm install --frozen-lockfile --offline
 
+# Patch next.config.ts to add basePath='/multica' — runs AFTER source files exist.
+# Required when serving the frontend behind a reverse proxy under a sub-path
+# (e.g. https://example.com/multica/). The basePath tells Next.js to prefix
+# all routes and asset URLs with /multica, so the browser resolves them
+# correctly through the proxy.
+# 
+# IMPORTANT: Do NOT set NEXT_PUBLIC_API_URL here — leave it empty so the
+# client-side JS uses relative paths (which Next.js auto-prefixes with
+# the basePath). The server-side proxy (REMOTE_API_URL) handles SSR API
+# calls via the Docker internal hostname.
+RUN sed -i 's/const nextConfig: NextConfig = {/const nextConfig: NextConfig = {\n  basePath: "\/multica",/' /app/apps/web/next.config.ts
+
 # Set build-time env: tells Next.js rewrites to proxy API calls to the backend service
 ARG REMOTE_API_URL=http://backend:8080
 ARG NEXT_PUBLIC_WS_URL
