@@ -27,27 +27,6 @@ type dataLoadedMsg struct {
 
 type errMsg struct{ error }
 
-// ── Tabs ─────────────────────────────────────────────────────
-
-type Tab int
-
-const (
-	TabAgents Tab = iota
-	TabIssues
-	TabCount
-)
-
-func (t Tab) String() string {
-	switch t {
-	case TabAgents:
-		return " Agents "
-	case TabIssues:
-		return " Issues "
-	default:
-		return "?"
-	}
-}
-
 // ── Model ────────────────────────────────────────────────────
 
 type Model struct {
@@ -55,7 +34,6 @@ type Model struct {
 	help    help.Model
 	spinner spinner.Model
 
-	tab      Tab
 	loading  bool
 	err      error
 	cursor   int
@@ -76,23 +54,19 @@ type Model struct {
 type keyMap struct {
 	Up      key.Binding
 	Down    key.Binding
-	Left    key.Binding
-	Right   key.Binding
 	Enter   key.Binding
 	Refresh key.Binding
 	Quit    key.Binding
-	TabNext key.Binding
-	TabPrev key.Binding
 }
 
 func (k keyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.Quit, k.Refresh, k.TabNext, k.Up, k.Down}
+	return []key.Binding{k.Quit, k.Refresh, k.Up, k.Down}
 }
 
 func (k keyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
-		{k.Up, k.Down, k.Left, k.Right},
-		{k.Enter, k.Refresh, k.TabNext, k.TabPrev},
+		{k.Up, k.Down},
+		{k.Enter, k.Refresh},
 		{k.Quit},
 	}
 }
@@ -111,7 +85,7 @@ func NewModel() *Model {
 	if token == "" {
 		if data, err := os.ReadFile(os.ExpandEnv("$HOME/.multica/config.json")); err == nil {
 			var cfg struct {
-				AuthToken   string `json:"auth_token"`
+				AuthToken   string `json:"token"`
 				ServerURL   string `json:"server_url"`
 				WorkspaceID string `json:"workspace_id"`
 			}
@@ -135,13 +109,9 @@ func NewModel() *Model {
 		keys: keyMap{
 			Up:      key.NewBinding(key.WithKeys("up", "k"), key.WithHelp("↑/k", "up")),
 			Down:    key.NewBinding(key.WithKeys("down", "j"), key.WithHelp("↓/j", "down")),
-			Left:    key.NewBinding(key.WithKeys("left", "h"), key.WithHelp("←/h", "prev tab")),
-			Right:   key.NewBinding(key.WithKeys("right", "l"), key.WithHelp("→/l", "next tab")),
 			Enter:   key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "detail")),
 			Refresh: key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "refresh")),
 			Quit:    key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit")),
-			TabNext: key.NewBinding(key.WithKeys("tab", "l"), key.WithHelp("tab", "next tab")),
-			TabPrev: key.NewBinding(key.WithKeys("shift+tab", "h"), key.WithHelp("S-tab", "prev tab")),
 		},
 	}
 }
@@ -217,24 +187,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.loading = true
 			m.err = nil
 			return m, tea.Batch(fetchData(m.client), m.spinner.Tick)
-		case key.Matches(msg, m.keys.TabNext):
-			m.tab = (m.tab + 1) % TabCount
-			m.cursor = 0
-		case key.Matches(msg, m.keys.TabPrev):
-			m.tab = (m.tab - 1 + TabCount) % TabCount
-			m.cursor = 0
 		case key.Matches(msg, m.keys.Up):
 			m.cursor--
 			m.clampCursor()
 		case key.Matches(msg, m.keys.Down):
 			m.cursor++
 			m.clampCursor()
-		case key.Matches(msg, m.keys.Left):
-			m.tab = (m.tab - 1 + TabCount) % TabCount
-			m.cursor = 0
-		case key.Matches(msg, m.keys.Right):
-			m.tab = (m.tab + 1) % TabCount
-			m.cursor = 0
 		}
 
 	case errMsg:
@@ -269,13 +227,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) clampCursor() {
-	limit := 0
-	switch m.tab {
-	case TabAgents:
-		limit = max(0, len(m.agents)-1)
-	case TabIssues:
-		limit = max(0, len(m.issues)-1)
-	}
+	limit := max(0, len(m.issues)-1)
 	if m.cursor < 0 {
 		m.cursor = 0
 	}
@@ -307,8 +259,8 @@ func priorityColor(p string) string {
 }
 
 func shortModel(s string) string {
-	if len(s) > 24 {
-		return s[:22] + ".."
+	if len(s) > 36 {
+		return s[:34] + ".."
 	}
 	return s
 }

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -77,7 +78,11 @@ func New(baseURL, token, workspaceID string) *Client {
 }
 
 func (c *Client) do(method, path string) ([]byte, error) {
-	req, err := http.NewRequest(method, fmt.Sprintf("%s%s", c.BaseURL, path), nil)
+	return c.doCtx(context.Background(), method, path)
+}
+
+func (c *Client) doCtx(ctx context.Context, method, path string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, method, fmt.Sprintf("%s%s", c.BaseURL, path), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -164,6 +169,75 @@ func (c *Client) ListAgentRuntimes() ([]Runtime, error) {
 
 func (c *Client) GetDashboardAgentRunTime() ([]DashboardAgentRunTime, error) {
 	raw, err := c.do("GET", "/api/dashboard/agent-runtime")
+	if err != nil {
+		return nil, err
+	}
+	var data []DashboardAgentRunTime
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return nil, fmt.Errorf("parse dashboard: %w", err)
+	}
+	return data, nil
+}
+
+// ── Context-aware endpoints ─────────────────────────────────
+
+func (c *Client) ListAgentsCtx(ctx context.Context) ([]Agent, error) {
+	raw, err := c.doCtx(ctx, "GET", "/api/agents")
+	if err != nil {
+		return nil, err
+	}
+	var agents []Agent
+	if err := json.Unmarshal(raw, &agents); err != nil {
+		return nil, fmt.Errorf("parse agents: %w", err)
+	}
+	return agents, nil
+}
+
+func (c *Client) ListIssuesCtx(ctx context.Context) ([]Issue, error) {
+	raw, err := c.doCtx(ctx, "GET", "/api/issues")
+	if err != nil {
+		return nil, err
+	}
+	var wrapper struct {
+		Issues  []Issue `json:"issues"`
+		HasMore bool    `json:"has_more"`
+	}
+	if err := json.Unmarshal(raw, &wrapper); err != nil || wrapper.Issues == nil {
+		var issues []Issue
+		if err := json.Unmarshal(raw, &issues); err != nil {
+			return nil, fmt.Errorf("parse issues: %w", err)
+		}
+		return issues, nil
+	}
+	return wrapper.Issues, nil
+}
+
+func (c *Client) GetAgentTasksCtx(ctx context.Context, agentID string) ([]Task, error) {
+	raw, err := c.doCtx(ctx, "GET", fmt.Sprintf("/api/agents/%s/tasks", agentID))
+	if err != nil {
+		return nil, err
+	}
+	var tasks []Task
+	if err := json.Unmarshal(raw, &tasks); err != nil {
+		return nil, fmt.Errorf("parse tasks: %w", err)
+	}
+	return tasks, nil
+}
+
+func (c *Client) ListAgentRuntimesCtx(ctx context.Context) ([]Runtime, error) {
+	raw, err := c.doCtx(ctx, "GET", "/api/runtimes")
+	if err != nil {
+		return nil, err
+	}
+	var runtimes []Runtime
+	if err := json.Unmarshal(raw, &runtimes); err != nil {
+		return nil, fmt.Errorf("parse runtimes: %w", err)
+	}
+	return runtimes, nil
+}
+
+func (c *Client) GetDashboardAgentRunTimeCtx(ctx context.Context) ([]DashboardAgentRunTime, error) {
+	raw, err := c.doCtx(ctx, "GET", "/api/dashboard/agent-runtime")
 	if err != nil {
 		return nil, err
 	}

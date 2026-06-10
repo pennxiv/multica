@@ -10,7 +10,7 @@ import (
 	"github.com/pennxiv/multica/server/cmd/multica-tui/api"
 )
 
-// ── Main View ────────────────────────────────────────────────
+// ── Main View (single-page: no tabs) ─────────────────────────
 
 func (m Model) View() string {
 	if m.loading && m.agents == nil {
@@ -33,17 +33,12 @@ func (m Model) View() string {
 			Render("⚠ " + m.err.Error() + "\n\n"))
 	}
 
-	// Tabs
-	b.WriteString(m.viewTabs())
+	// Agents section
+	b.WriteString(m.viewAgentOverview())
 	b.WriteString("\n")
 
-	// Tab content
-	switch m.tab {
-	case TabAgents:
-		b.WriteString(m.viewAgentOverview())
-	case TabIssues:
-		b.WriteString(m.viewIssueQueue())
-	}
+	// Issues section
+	b.WriteString(m.viewIssueQueue())
 
 	// Help
 	b.WriteString("\n")
@@ -60,26 +55,6 @@ func (m Model) viewLoading() string {
 			m.spinner.View()+" Loading...",
 		),
 	)
-}
-
-func (m Model) viewTabs() string {
-	var tabs []string
-	for i := 0; i < int(TabCount); i++ {
-		t := Tab(i)
-		style := lipgloss.NewStyle().
-			Padding(0, 2).
-			Bold(true).
-			Foreground(clrDim).
-			Border(lipgloss.NormalBorder(), false, false, true, false).
-			BorderForeground(clrBorder)
-		if i == int(m.tab) {
-			style = style.Foreground(clrCyan).
-				BorderForeground(clrCyan).
-				Background(clrBgLight)
-		}
-		tabs = append(tabs, style.Render(t.String()))
-	}
-	return lipgloss.JoinHorizontal(lipgloss.Center, tabs...)
 }
 
 // ── Agent Overview ───────────────────────────────────────────
@@ -104,13 +79,13 @@ func (m Model) viewAgentOverview() string {
 	var lines []string
 	lines = append(lines, SectionStyle.Render(fmt.Sprintf("🧑‍💻 Agents (%d)", len(m.agents))))
 
-	// Header
+	// Header (wider Model column for long model names)
 	header := lipgloss.NewStyle().Bold(true).Foreground(clrDim).
-		Render(fmt.Sprintf("%-4s %-18s %-10s %-8s %-22s %s", "", "Name", "Status", "Runtime", "Model", "Tasks"))
+		Render(fmt.Sprintf("%-4s %-16s %-10s %-8s %-34s %s", "", "Name", "Status", "Runtime", "Model", "Tasks"))
 	lines = append(lines, "  "+header)
 	lines = append(lines, "")
 
-	for i, a := range m.agents {
+	for _, a := range m.agents {
 		icon := agentIcon(a.Name)
 		runtimeStatus := runtimeMap[a.RuntimeID]
 		runStr := runtimeStatusStyle(runtimeStatus)
@@ -132,13 +107,8 @@ func (m Model) viewAgentOverview() string {
 			}
 		}
 
-		line := fmt.Sprintf("%-4s %-18s %-10s %-8s %-22s %s", icon, a.Name, statStr, runStr, modelStr, taskCount)
-
-		if i == m.cursor {
-			lines = append(lines, "  "+SelectedRowStyle.Render(line))
-		} else {
-			lines = append(lines, "  "+RowStyle.Render(line))
-		}
+		line := fmt.Sprintf("%-4s %-16s %-10s %-8s %-34s %s", icon, a.Name, statStr, runStr, modelStr, taskCount)
+		lines = append(lines, "  "+RowStyle.Render(line))
 	}
 
 	// Runtime summary
@@ -155,15 +125,24 @@ func (m Model) viewAgentOverview() string {
 // ── Issue Queue ──────────────────────────────────────────────
 
 func (m Model) viewIssueQueue() string {
-	// Sort: in_progress first, then todo, then done, rest
-	sorted := make([]api.Issue, len(m.issues))
-	copy(sorted, m.issues)
+	// Filter: only show active issues (todo, in_progress, backlog)
+	var active []api.Issue
+	for _, issue := range m.issues {
+		s := issue.Status
+		if s == "todo" || s == "in_progress" || s == "backlog" || s == "queued" || s == "assigned" {
+			active = append(active, issue)
+		}
+	}
+
+	// Sort: in_progress first, then todo, rest
+	sorted := make([]api.Issue, len(active))
+	copy(sorted, active)
 	sort.SliceStable(sorted, func(i, j int) bool {
 		return issuePriority(sorted[i].Status) < issuePriority(sorted[j].Status)
 	})
 
 	if len(sorted) == 0 {
-		return DimStyle.Render("  No issues.")
+		return DimStyle.Render("  No active issues. 🎉")
 	}
 
 	var lines []string
@@ -176,7 +155,7 @@ func (m Model) viewIssueQueue() string {
 	lines = append(lines, "")
 
 	for i, issue := range sorted {
-		cursor := ""
+		cursor := " "
 		if i == m.cursor {
 			cursor = "▸"
 		}
