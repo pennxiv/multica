@@ -250,11 +250,11 @@ func agentIcon(name string) string {
 
 func priorityColor(p string) string {
 	switch p {
-	case "urgent", "critical":  return lipgloss.NewStyle().Foreground(clrAccent).Render("⬆ " + p)
-	case "high":               return lipgloss.NewStyle().Foreground(clrOrange).Render("↑ " + p)
+	case "urgent", "critical":  return lipgloss.NewStyle().Foreground(clrRed).Render("⬆ " + p)
+	case "high":               return lipgloss.NewStyle().Foreground(clrPeach).Render("↑ " + p)
 	case "medium":             return lipgloss.NewStyle().Foreground(clrYellow).Render("→ " + p)
-	case "low":                return lipgloss.NewStyle().Foreground(clrDim).Render("↓ " + p)
-	default:                   return lipgloss.NewStyle().Foreground(clrDim).Render(p)
+	case "low":                return lipgloss.NewStyle().Foreground(clrSub).Render("↓ " + p)
+	default:                   return lipgloss.NewStyle().Foreground(clrSub).Render(p)
 	}
 }
 

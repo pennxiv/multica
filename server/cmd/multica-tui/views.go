@@ -10,7 +10,7 @@ import (
 	"github.com/pennxiv/multica/server/cmd/multica-tui/api"
 )
 
-// ── Main View (single-page: no tabs) ─────────────────────────
+// ── Main View (single-page) ──────────────────────────────────
 
 func (m Model) View() string {
 	if m.loading && m.agents == nil {
@@ -19,32 +19,44 @@ func (m Model) View() string {
 
 	var b strings.Builder
 
-	// Title
-	title := TitleStyle.Render(" 🤖 Multica Dashboard")
+	// ── Title bar ──
+	title := TitleStyle.Render("✦ Multica Dashboard")
 	ts := DimStyle.Render(fmt.Sprintf("  last: %s", m.lastUpdated.Format("15:04:05")))
 	b.WriteString(lipgloss.JoinHorizontal(lipgloss.Center, title, ts))
-	b.WriteString("\n\n")
+	b.WriteString("\n")
+
+	// Divider
+	b.WriteString(dividerLine())
+	b.WriteString("\n")
 
 	// Error banner
 	if m.err != nil {
 		b.WriteString(lipgloss.NewStyle().
-			Foreground(clrAccent).
+			Foreground(clrRed).
 			Bold(true).
-			Render("⚠ " + m.err.Error() + "\n\n"))
+			Render("⚠ " + m.err.Error() + "\n"))
+		b.WriteString(dividerLine())
+		b.WriteString("\n")
 	}
 
-	// Agents section
+	// ── Agents ──
 	b.WriteString(m.viewAgentOverview())
 	b.WriteString("\n")
+	b.WriteString(dividerLine())
+	b.WriteString("\n")
 
-	// Issues section
+	// ── Issues ──
 	b.WriteString(m.viewIssueQueue())
 
-	// Help
+	// ── Help ──
 	b.WriteString("\n")
 	b.WriteString(HelpStyle.Render(m.help.View(m.keys)))
 
 	return AppStyle.Render(b.String())
+}
+
+func dividerLine() string {
+	return DividerStyle.Render(strings.Repeat("─", 100))
 }
 
 func (m Model) viewLoading() string {
@@ -57,6 +69,31 @@ func (m Model) viewLoading() string {
 	)
 }
 
+// ── Table cell helpers (CJK/emoji aware) ─────────────────────
+
+var (
+	styleIcon  = lipgloss.NewStyle().Foreground(clrFg).Width(4)
+	styleName  = lipgloss.NewStyle().Foreground(clrBlue).Width(16)
+	styleStat  = lipgloss.NewStyle().Width(11)
+	styleRun   = lipgloss.NewStyle().Width(7)
+	styleModel = lipgloss.NewStyle().Foreground(clrMauve).Width(34)
+	styleTasks = lipgloss.NewStyle().Width(8)
+
+	styleID     = lipgloss.NewStyle().Foreground(clrYellow).Width(9)
+	styleTitle  = lipgloss.NewStyle().Width(48)
+	styleStatus = lipgloss.NewStyle().Width(14)
+	stylePri    = lipgloss.NewStyle().Width(9)
+	styleAssign = lipgloss.NewStyle().Foreground(clrGreen).Width(12)
+)
+
+func tableRow(cells ...string) string {
+	return "  " + strings.Join(cells, " ")
+}
+
+func headerCell(text string) string {
+	return lipgloss.NewStyle().Bold(true).Foreground(clrSub).Render(text)
+}
+
 // ── Agent Overview ───────────────────────────────────────────
 
 func (m Model) viewAgentOverview() string {
@@ -64,36 +101,40 @@ func (m Model) viewAgentOverview() string {
 		return DimStyle.Render("  No agents found.")
 	}
 
-	// Build runtime lookup
 	runtimeMap := make(map[string]string)
 	for _, r := range m.runtimes {
 		runtimeMap[r.ID] = r.Status
 	}
 
-	// Build dashboard runtime lookup
-	dashMap := make(map[string]float64)
-	for _, d := range m.dashboard {
-		dashMap[d.AgentID] = d.TotalSeconds
-	}
-
 	var lines []string
-	lines = append(lines, SectionStyle.Render(fmt.Sprintf("🧑‍💻 Agents (%d)", len(m.agents))))
+	lines = append(lines, SectionStyle.Render(fmt.Sprintf("🧑‍💻 Agents  (%d)", len(m.agents))))
 
-	// Header (wider Model column for long model names)
-	header := lipgloss.NewStyle().Bold(true).Foreground(clrDim).
-		Render(fmt.Sprintf("%-4s %-16s %-10s %-8s %-34s %s", "", "Name", "Status", "Runtime", "Model", "Tasks"))
-	lines = append(lines, "  "+header)
+	// Header row
+	hdr := []string{
+		headerCell("Icon"),
+		headerCell("Name"),
+		headerCell("Status"),
+		headerCell("Run"),
+		headerCell("Model"),
+		headerCell("Tasks"),
+	}
+	lines = append(lines, tableRow(hdr...))
 	lines = append(lines, "")
 
 	for _, a := range m.agents {
-		icon := agentIcon(a.Name)
-		runtimeStatus := runtimeMap[a.RuntimeID]
-		runStr := runtimeStatusStyle(runtimeStatus)
-		statStr := agentStatusStyle(a.Status)
-		modelStr := shortModel(a.Model)
+		icon := styleIcon.Render(agentIcon(a.Name))
+		name := styleName.Render(a.Name)
+		stat := styleStat.Render(agentStatusStyle(a.Status))
+		run := styleRun.Render(runtimeStatusStyle(runtimeMap[a.RuntimeID]))
+
+		md := a.Model
+		if len([]rune(md)) > 34 {
+			md = string([]rune(md)[:32]) + ".."
+		}
+		model := styleModel.Render(md)
+
 		taskCount := ""
 		if tasks, ok := m.agentTasks[a.ID]; ok && len(tasks) > 0 {
-			// Show latest task status
 			running := 0
 			for _, t := range tasks {
 				if t.Status == "in_progress" || t.Status == "running" {
@@ -106,17 +147,18 @@ func (m Model) viewAgentOverview() string {
 				taskCount = DimStyle.Render(fmt.Sprintf("%d tasks", len(tasks)))
 			}
 		}
+		tasksCell := styleTasks.Render(taskCount)
 
-		line := fmt.Sprintf("%-4s %-16s %-10s %-8s %-34s %s", icon, a.Name, statStr, runStr, modelStr, taskCount)
-		lines = append(lines, "  "+RowStyle.Render(line))
+		row := tableRow(icon, name, stat, run, model, tasksCell)
+		lines = append(lines, "  "+RowStyle.Render(row))
 	}
 
 	// Runtime summary
 	lines = append(lines, "")
-	lines = append(lines, SectionStyle.Render(fmt.Sprintf("⚡ Runtimes (%d)", len(m.runtimes))))
+	lines = append(lines, SectionStyle.Render(fmt.Sprintf("⚡ Runtimes  (%d)", len(m.runtimes))))
 	for _, r := range m.runtimes {
 		rs := runtimeStatusStyle(r.Status)
-		lines = append(lines, fmt.Sprintf("    %s %s", rs, r.Name))
+		lines = append(lines, fmt.Sprintf("    %s  %s", rs, r.Name))
 	}
 
 	return strings.Join(lines, "\n")
@@ -125,7 +167,7 @@ func (m Model) viewAgentOverview() string {
 // ── Issue Queue ──────────────────────────────────────────────
 
 func (m Model) viewIssueQueue() string {
-	// Filter: only show active issues (todo, in_progress, backlog)
+	// Filter: only active issues
 	var active []api.Issue
 	for _, issue := range m.issues {
 		s := issue.Status
@@ -134,7 +176,7 @@ func (m Model) viewIssueQueue() string {
 		}
 	}
 
-	// Sort: in_progress first, then todo, rest
+	// Sort: in_progress first
 	sorted := make([]api.Issue, len(active))
 	copy(sorted, active)
 	sort.SliceStable(sorted, func(i, j int) bool {
@@ -146,12 +188,16 @@ func (m Model) viewIssueQueue() string {
 	}
 
 	var lines []string
-	lines = append(lines, SectionStyle.Render(fmt.Sprintf("📋 Issues (%d)", len(sorted))))
+	lines = append(lines, SectionStyle.Render(fmt.Sprintf("📋 Issues  (%d)", len(sorted))))
 
-	// Header
-	header := lipgloss.NewStyle().Bold(true).Foreground(clrDim).
-		Render(fmt.Sprintf("%-8s %-50s %-14s %-8s %s", "ID", "Title", "Status", "Pri", "Assignee"))
-	lines = append(lines, "  "+header)
+	hdr := []string{
+		" " + headerCell("ID"),
+		headerCell("Title"),
+		headerCell("Status"),
+		headerCell("Priority"),
+		headerCell("Assignee"),
+	}
+	lines = append(lines, tableRow(hdr...))
 	lines = append(lines, "")
 
 	for i, issue := range sorted {
@@ -160,30 +206,33 @@ func (m Model) viewIssueQueue() string {
 			cursor = "▸"
 		}
 
-		statusStr := issueStatusStyle(issue.Status)
-		priStr := priorityColor(issue.Priority)
-		assignee := m.agentName(issue.AssigneeID)
-
 		id := issue.Identifier
 		if id == "" {
 			id = fmt.Sprintf("#%d", issue.Number)
 		}
+		idCell := styleID.Render(cursor + id)
+
 		title := issue.Title
-		if len([]rune(title)) > 47 {
-			title = string([]rune(title)[:44]) + "..."
+		if len([]rune(title)) > 45 {
+			title = string([]rune(title)[:42]) + "..."
 		}
+		titleCell := styleTitle.Render(title)
 
-		line := fmt.Sprintf("%s %-8s %-50s %-14s %-8s %s", cursor, id, title, statusStr, priStr, assignee)
+		statusCell := styleStatus.Render(issueStatusStyle(issue.Status))
+		priCell := stylePri.Render(priorityColor(issue.Priority))
+		assignee := m.agentName(issue.AssigneeID)
+		assignCell := styleAssign.Render(assignee)
+
+		row := tableRow(idCell, titleCell, statusCell, priCell, assignCell)
 
 		if i == m.cursor {
-			lines = append(lines, "  "+SelectedRowStyle.Render(line))
+			lines = append(lines, "  "+SelectedRowStyle.Render(row))
 		} else {
-			lines = append(lines, "  "+RowStyle.Render(line))
+			lines = append(lines, "  "+row)
 		}
 
-		// Show task detail on selected
+		// Task detail on selected
 		if i == m.cursor {
-			// Check if there are active tasks for this issue
 			for _, tasks := range m.agentTasks {
 				for _, t := range tasks {
 					if t.IssueID == issue.ID && (t.Status == "in_progress" || t.Status == "running" || t.Status == "queued") {
@@ -192,7 +241,7 @@ func (m Model) viewIssueQueue() string {
 							issueStatusStyle(t.Status), t.Attempt)
 						if t.StartedAt != nil {
 							start, _ := time.Parse(time.RFC3339, *t.StartedAt)
-							detail += DimStyle.Render(fmt.Sprintf(" %s ago", time.Since(start).Round(time.Second)))
+							detail += DimStyle.Render(fmt.Sprintf("  %s ago", time.Since(start).Round(time.Second)))
 						}
 						lines = append(lines, "  "+detail)
 					}
