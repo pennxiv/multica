@@ -2,90 +2,88 @@ package main
 
 import "github.com/charmbracelet/lipgloss"
 
-// ── Warm, high-contrast palette (Tokyo Night inspired) ───────
+// ── ANSI 16-color palette (works on ALL terminals) ───────────
+// Numbers 0-15: standard ANSI colors, no hex codes needed.
 
 var (
-	clrBg       = lipgloss.Color("#1e1e2e") // dark base
-	clrBgLight  = lipgloss.Color("#2a2a3c") // selected row bg
-	clrSurface  = lipgloss.Color("#252536") // subtle surface
-	clrFg       = lipgloss.Color("#cdd6f4") // main text
-	clrSub      = lipgloss.Color("#7f8499") // dim/muted
-	clrBlue     = lipgloss.Color("#89b4fa") // titles, highlights
-	clrGreen    = lipgloss.Color("#a6e3a1") // online, done
-	clrYellow   = lipgloss.Color("#f9e2af") // busy, in_progress
-	clrCyan     = lipgloss.Color("#94e2d5") // runtime online
-	clrRed      = lipgloss.Color("#f38ba8") // offline, cancelled
-	clrPeach    = lipgloss.Color("#fab387") // queued, warning
-	clrMauve    = lipgloss.Color("#cba6f7") // accent
-	clrBorder   = lipgloss.Color("#363850") // subtle border
-	clrWhite    = lipgloss.Color("#ffffff")
+	clrBlack   = lipgloss.Color("0")
+	clrRed     = lipgloss.Color("1")
+	clrGreen   = lipgloss.Color("2")
+	clrYellow  = lipgloss.Color("3")
+	clrBlue    = lipgloss.Color("4")
+	clrMagenta = lipgloss.Color("5")
+	clrCyan    = lipgloss.Color("6")
+	clrWhite   = lipgloss.Color("7")
+	clrGray    = lipgloss.Color("8")     // bright black
+	clrBrRed   = lipgloss.Color("9")     // bright red
+	clrBrGreen = lipgloss.Color("10")    // bright green
+	clrBrYellow= lipgloss.Color("11")    // bright yellow
+	clrBrBlue  = lipgloss.Color("12")    // bright blue
+	clrBrMag   = lipgloss.Color("13")    // bright magenta
+	clrBrCyan  = lipgloss.Color("14")    // bright cyan
+	clrBrWhite = lipgloss.Color("15")    // bright white
 )
 
 // ── Styles ───────────────────────────────────────────────────
 
 var (
-	AppStyle = lipgloss.NewStyle().
-			Padding(1, 2).
-			Background(clrBg)
+	AppStyle = lipgloss.NewStyle().Padding(1, 2).Background(clrBlack)
 
 	TitleStyle = lipgloss.NewStyle().
-			Foreground(clrBlue).
+			Foreground(clrBrCyan).
 			Bold(true).
 			Padding(0, 1)
 
 	SectionStyle = lipgloss.NewStyle().
-			Foreground(clrFg).
+			Foreground(clrBrWhite).
 			Bold(true).
 			MarginTop(1).
 			Padding(0, 1)
 
-	// Section divider line
 	DividerStyle = lipgloss.NewStyle().
-			Foreground(clrBorder).
+			Foreground(clrGray).
 			Padding(0, 1)
 
 	// ── Status labels ──
 
-	StatusOnline   = lipgloss.NewStyle().Foreground(clrGreen).SetString("● ON")
-	StatusOffline  = lipgloss.NewStyle().Foreground(clrRed).SetString("○ OFF")
+	StatusOnline   = lipgloss.NewStyle().Foreground(clrBrGreen).SetString("● ON")
+	StatusOffline  = lipgloss.NewStyle().Foreground(clrBrRed).SetString("○ OFF")
 	StatusIdle     = lipgloss.NewStyle().Foreground(clrGreen).SetString("● idle")
-	StatusBusy     = lipgloss.NewStyle().Foreground(clrYellow).SetString("● busy")
-	StatusPaused   = lipgloss.NewStyle().Foreground(clrSub).SetString("◐ paused")
-	StatusQueued   = lipgloss.NewStyle().Foreground(clrPeach).SetString("◉ queued")
+	StatusBusy     = lipgloss.NewStyle().Foreground(clrBrYellow).SetString("● busy")
+	StatusPaused   = lipgloss.NewStyle().Foreground(clrGray).SetString("◐ paused")
+	StatusQueued   = lipgloss.NewStyle().Foreground(clrYellow).SetString("◉ queued")
 
-	StatusTodo       = lipgloss.NewStyle().Foreground(clrSub).SetString("○ todo")
-	StatusInProg     = lipgloss.NewStyle().Foreground(clrYellow).SetString("● in_progress")
-	StatusDone       = lipgloss.NewStyle().Foreground(clrGreen).SetString("✓ done")
-	StatusCancelled  = lipgloss.NewStyle().Foreground(clrRed).SetString("✗ cancelled")
+	StatusTodo       = lipgloss.NewStyle().Foreground(clrGray).SetString("○ todo")
+	StatusInProg     = lipgloss.NewStyle().Foreground(clrBrYellow).SetString("● in_progress")
+	StatusDone       = lipgloss.NewStyle().Foreground(clrBrGreen).SetString("✓ done")
+	StatusCancelled  = lipgloss.NewStyle().Foreground(clrBrRed).SetString("✗ cancelled")
 
-	// ── Rows ──
+	RowStyle         = lipgloss.NewStyle().Foreground(clrBrWhite)
+	SelectedRowStyle = lipgloss.NewStyle().Foreground(clrBrYellow).Bold(true)
+	DimStyle         = lipgloss.NewStyle().Foreground(clrGray)
+	HelpStyle        = lipgloss.NewStyle().Foreground(clrGray).PaddingTop(1)
 
-	RowStyle = lipgloss.NewStyle().
-			Foreground(clrFg)
+	// ── Table cells ──
 
-	SelectedRowStyle = lipgloss.NewStyle().
-				Foreground(clrBlue).
-				Background(clrBgLight)
+	CellIcon   = lipgloss.NewStyle().Foreground(clrWhite).Width(4)
+	CellName   = lipgloss.NewStyle().Foreground(clrBrCyan).Width(16)
+	CellStat   = lipgloss.NewStyle().Width(11)
+	CellRun    = lipgloss.NewStyle().Width(7)
+	CellModel  = lipgloss.NewStyle().Foreground(clrBrMag).Width(34)
+	CellTasks  = lipgloss.NewStyle().Width(8)
 
-	DimStyle = lipgloss.NewStyle().
-			Foreground(clrSub)
+	CellID     = lipgloss.NewStyle().Foreground(clrBrYellow).Width(9)
+	CellTitle  = lipgloss.NewStyle().Width(48)
+	CellStatus = lipgloss.NewStyle().Width(14)
+	CellPri    = lipgloss.NewStyle().Width(9)
+	CellAssign = lipgloss.NewStyle().Foreground(clrBrGreen).Width(12)
 
-	HelpStyle = lipgloss.NewStyle().
-			Foreground(clrSub).
-			PaddingTop(1)
+	ColHeader  = lipgloss.NewStyle().Bold(true).Foreground(clrGray)
 )
 
-// ── Table cell helpers (handle CJK/emoji widths) ─────────────
-
-func cell(text string, width int, style lipgloss.Style) string {
-	return style.Width(width).Render(text)
+func colHeader(text string, width int) string {
+	return ColHeader.Width(width).Render(text)
 }
-
-func cellCol(text string, width int) string {
-	return lipgloss.NewStyle().Foreground(clrSub).Width(width).Render(text)
-}
-
-// ── Status helpers ───────────────────────────────────────────
 
 func agentStatusStyle(status string) string {
 	switch status {
@@ -96,7 +94,7 @@ func agentStatusStyle(status string) string {
 	case "paused":
 		return StatusPaused.String()
 	default:
-		return lipgloss.NewStyle().Foreground(clrSub).SetString(status).String()
+		return lipgloss.NewStyle().Foreground(clrGray).SetString(status).String()
 	}
 }
 
